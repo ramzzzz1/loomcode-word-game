@@ -1,0 +1,136 @@
+/* LOOMCODE — one fixed 1280x720 stage, scaled to the window. All feedback is
+   CSS: tiles pop when a thread is solved, the board shakes when one snaps. */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; background: #0d0a16; }
+body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #f4f1ff; }
+#stage {
+  position: absolute; left: 50%; top: 50%;
+  width: 1280px; height: 720px;
+  transform-origin: center center;
+  background: #14101f;
+  overflow: hidden;
+  user-select: none;
+}
+#stage.flash-good { animation: flashGood .45s ease-out; }
+#stage.flash-bad { animation: flashBad .45s ease-out; }
+@keyframes flashGood { 0% { box-shadow: inset 0 0 0 6px #7ee787; } 100% { box-shadow: inset 0 0 0 0 transparent; } }
+@keyframes flashBad { 0% { box-shadow: inset 0 0 0 6px #ff6b6b; } 100% { box-shadow: inset 0 0 0 0 transparent; } }
+
+/* ---- header ---- */
+header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 28px 10px;
+}
+.logo { font-size: 30px; font-weight: 800; letter-spacing: 3px; color: #f2c94c; }
+.logo span { color: #c792ea; }
+.hud { display: flex; gap: 26px; font-size: 19px; }
+.hud b { color: #f2c94c; }
+.hud .low { color: #ff6b6b; font-weight: 700; }
+.threads { font-size: 22px; letter-spacing: 4px; }
+.threads .gone { opacity: .25; }
+
+/* ---- phrase ---- */
+#phrase { padding: 18px 28px 6px; min-height: 150px; }
+.word { display: inline-block; margin: 0 14px 12px 0; white-space: nowrap; }
+.tile {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 52px; height: 64px; margin-right: 6px;
+  background: #2e2547; border: 2px solid #4a3d73; border-radius: 10px;
+  font-size: 30px; font-weight: 700; cursor: pointer;
+  transition: transform .12s ease, border-color .12s ease;
+}
+.tile:hover { transform: translateY(-3px); border-color: #f2c94c; }
+.tile.selected { border-color: #f2c94c; box-shadow: 0 0 0 3px rgba(242,201,76,.35); transform: translateY(-3px); }
+.tile.solved { background: #1f3a26; border-color: #7ee787; color: #7ee787; cursor: default; }
+.tile.anchor { background: #33284f; border-color: #c792ea; color: #e9d5ff; cursor: default; }
+.tile.pop { animation: pop .35s cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes pop { 0% { transform: scale(.6); } 60% { transform: scale(1.18); } 100% { transform: scale(1); } }
+.tile.shake { animation: shake .3s ease; }
+@keyframes shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+
+/* ---- thread board ---- */
+#board {
+  display: flex; flex-wrap: wrap; gap: 10px;
+  padding: 8px 28px;
+}
+.thread {
+  width: 118px; padding: 8px 6px 6px; text-align: center;
+  background: #261f3d; border: 2px solid #3a2f5e; border-radius: 12px;
+  cursor: pointer; transition: transform .12s ease, border-color .12s ease;
+}
+.thread:hover { transform: translateY(-2px); }
+.thread.selected { border-color: #f2c94c; box-shadow: 0 0 0 3px rgba(242,201,76,.35); }
+.thread.solved { border-color: #7ee787; cursor: default; }
+.thread .glyph { font-size: 30px; line-height: 1; }
+.thread .meta { font-size: 13px; color: #a89ec7; margin-top: 2px; }
+.thread .letter { font-size: 24px; font-weight: 800; min-height: 30px; }
+.thread .letter.unknown { color: #a89ec7; }
+.thread .wrong { font-size: 12px; color: #ff6b6b; min-height: 15px; }
+.thread.shake { animation: shake .3s ease; }
+
+/* ---- alphabet + actions ---- */
+#controls { display: flex; align-items: flex-start; gap: 18px; padding: 10px 28px 0; }
+#alphabet { display: flex; flex-wrap: wrap; gap: 6px; width: 880px; }
+.key {
+  width: 56px; height: 46px; font-size: 20px; font-weight: 700;
+  background: #2e2547; color: #f4f1ff; border: 2px solid #4a3d73; border-radius: 9px;
+  cursor: pointer; transition: transform .1s ease, background .1s ease;
+}
+.key:hover:not(:disabled) { background: #3d3160; transform: translateY(-2px); }
+.key:disabled { opacity: .3; cursor: default; }
+.key.used-wrong { border-color: #ff6b6b; opacity: .45; }
+#side { display: flex; flex-direction: column; gap: 10px; }
+button.action {
+  width: 200px; padding: 12px 10px; font-size: 17px; font-weight: 700;
+  border: none; border-radius: 10px; cursor: pointer;
+  background: #c792ea; color: #1d1830;
+}
+button.action:hover { filter: brightness(1.12); }
+button.action:disabled { opacity: .4; cursor: default; }
+button.action.gold { background: #f2c94c; }
+#feedback {
+  padding: 12px 28px 0; font-size: 20px; min-height: 30px; color: #a89ec7;
+}
+#feedback.good { color: #7ee787; }
+#feedback.bad { color: #ff6b6b; }
+#progress { padding: 2px 28px 0; font-size: 15px; color: #a89ec7; }
+
+/* ---- floating points ---- */
+.float-points {
+  position: absolute; font-size: 26px; font-weight: 800; color: #7ee787;
+  pointer-events: none; animation: floatUp 1s ease-out forwards; z-index: 30;
+}
+.float-points.bad { color: #ff6b6b; }
+@keyframes floatUp { 0% { opacity: 1; transform: translateY(0); } 100% { opacity: 0; transform: translateY(-46px); } }
+
+/* ---- overlays: how-to, round end, game over ---- */
+.overlay {
+  position: absolute; inset: 0; z-index: 20;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(13, 10, 22, .82);
+}
+.panel {
+  width: 780px; max-height: 660px; overflow: auto;
+  background: #261f3d; border: 2px solid #3a2f5e; border-radius: 18px;
+  padding: 28px 36px; text-align: center;
+}
+.panel h1 { font-size: 52px; letter-spacing: 4px; color: #f2c94c; }
+.panel h1 span { color: #c792ea; }
+.panel h2 { font-size: 34px; color: #f2c94c; margin-bottom: 8px; }
+.panel .tagline { font-size: 19px; color: #a89ec7; margin: 6px 0 18px; }
+.panel ol { text-align: left; font-size: 19px; line-height: 1.55; margin: 0 10px 14px 26px; }
+.panel ol b { color: #f2c94c; }
+.panel .controls { font-size: 17px; color: #a89ec7; line-height: 1.6; margin-bottom: 20px; }
+.panel .controls b { color: #f4f1ff; }
+.panel .phrase-reveal { font-size: 30px; font-weight: 800; letter-spacing: 2px; color: #7ee787; margin: 10px 0 16px; }
+.panel .breakdown { font-size: 20px; line-height: 1.7; margin-bottom: 18px; }
+.panel .breakdown b { color: #f2c94c; }
+.panel .total { font-size: 26px; margin-bottom: 18px; }
+.panel .total b { color: #f2c94c; }
+.big-button {
+  padding: 14px 42px; font-size: 21px; font-weight: 800;
+  border: none; border-radius: 12px; cursor: pointer;
+  background: #f2c94c; color: #1d1830;
+}
+.big-button:hover { filter: brightness(1.1); }
+#status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
